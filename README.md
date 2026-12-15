@@ -26,6 +26,9 @@ o permisos de administrador).
 ```sh
 dotsync --repo ~/dotfiles            # TUI
 dotsync --repo ~/dotfiles --check    # sin TUI; sale con 1 si hay algo sin enlazar
+dotsync --repo ~/dotfiles --summary  # conteos por estado, problemas, sin commitear y backups
+dotsync --repo ~/dotfiles --fix      # enlaza lo que falta o está roto; omite conflictos
+dotsync --repo ~/dotfiles --fix --force  # también reemplaza links ajenos y respalda conflictos
 export DOTSYNC_REPO=~/dotfiles       # para no repetir --repo
 ```
 
@@ -56,7 +59,7 @@ falta · `d` diff · `r` recargar · `q` salir.
 
 ## Como librería
 
-El crate expone `dotsync` (`scan`, `link`, `unlink`, `status_of`, `git_dirty`).
+El crate expone `dotsync` (`scan`, `link`, `unlink`, `fix`, `summarize`, `status_of`, `git_dirty`).
 
 ## Desarrollo
 

@@ -1,7 +1,7 @@
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind};
-use dotsync::{Entry, Status, diff, link, scan, unlink};
+use dotsync::{Entry, Status, diff, fix, link, scan, summarize, unlink};
 use ratatui::{
     DefaultTerminal, Frame,
     layout::{Constraint, Layout},
@@ -24,6 +24,15 @@ struct Args {
     /// Carpeta destino (por defecto tu HOME)
     #[arg(long)]
     home: Option<PathBuf>,
+    /// Sin TUI: resumen con conteos por estado, sin commitear y backups
+    #[arg(long)]
+    summary: bool,
+    /// Sin TUI: enlaza lo que falta o está roto
+    #[arg(long)]
+    fix: bool,
+    /// Con --fix: también reemplaza links ajenos y mueve conflictos a .dotsync-bak
+    #[arg(long, requires = "fix")]
+    force: bool,
     /// Sin TUI: imprime el estado y sale con código 1 si hay algo sin enlazar
     #[arg(long)]
     check: bool,
@@ -199,6 +208,54 @@ fn main() -> Result<()> {
     };
     let entries = scan(&repo, &home).with_context(|| format!("leyendo {}", repo.display()))?;
 
+    if args.fix {
+        let r = fix(&entries, args.force);
+        for p in &r.linked {
+            println!("enlazado   {}", p.display());
+        }
+        for p in &r.skipped {
+            println!("omitido    {}  (usá --force)", p.display());
+        }
+        for (p, e) in &r.errors {
+            println!("error      {}: {e}", p.display());
+        }
+        println!(
+            "{} enlazados, {} omitidos, {} errores",
+            r.linked.len(),
+            r.skipped.len(),
+            r.errors.len()
+        );
+        if !r.errors.is_empty() || !r.skipped.is_empty() {
+            std::process::exit(1);
+        }
+        return Ok(());
+    }
+    if args.summary {
+        let s = summarize(&entries);
+        println!("RESUMEN  {}", repo.display());
+        println!(
+            "{} archivos · {} enlazados · {} sin commitear",
+            s.total, s.linked, s.dirty
+        );
+        println!(
+            "faltan {} · rotos {} · otro-link {} · conflictos {}",
+            s.missing, s.broken, s.wrong_link, s.conflict
+        );
+        let bad: Vec<_> = entries.iter().filter(|e| !e.status.is_ok()).collect();
+        if !bad.is_empty() {
+            println!("\nPROBLEMAS");
+            for e in bad {
+                println!("  {:<10}{}", e.status.label(), e.rel.display());
+            }
+        }
+        if !s.backups.is_empty() {
+            println!("\nBACKUPS .dotsync-bak");
+            for b in &s.backups {
+                println!("  {}", b.display());
+            }
+        }
+        return Ok(());
+    }
     if args.check {
         let mut bad = 0;
         for e in &entries {

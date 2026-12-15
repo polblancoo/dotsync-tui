@@ -182,6 +182,75 @@ pub fn diff(repo: &Path, rel: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Conteos por estado, archivos sin commitear y backups `.dotsync-bak` presentes.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct Summary {
+    pub total: usize,
+    pub linked: usize,
+    pub missing: usize,
+    pub broken: usize,
+    pub wrong_link: usize,
+    pub conflict: usize,
+    pub dirty: usize,
+    pub backups: Vec<PathBuf>,
+}
+
+pub fn summarize(entries: &[Entry]) -> Summary {
+    let mut s = Summary {
+        total: entries.len(),
+        ..Default::default()
+    };
+    for e in entries {
+        match e.status {
+            Status::Linked => s.linked += 1,
+            Status::Missing => s.missing += 1,
+            Status::Broken => s.broken += 1,
+            Status::WrongLink => s.wrong_link += 1,
+            Status::Conflict => s.conflict += 1,
+        }
+        if e.dirty {
+            s.dirty += 1;
+        }
+        let mut bak = e.dst.clone().into_os_string();
+        bak.push(".dotsync-bak");
+        let bak = PathBuf::from(bak);
+        if std::fs::symlink_metadata(&bak).is_ok() {
+            s.backups.push(bak);
+        }
+    }
+    s
+}
+
+#[derive(Debug, Default)]
+pub struct FixReport {
+    pub linked: Vec<PathBuf>,
+    /// Conflictos y links ajenos que no se tocaron por falta de `force`.
+    pub skipped: Vec<PathBuf>,
+    pub errors: Vec<(PathBuf, String)>,
+}
+
+/// Enlaza lo que falta o está roto. Con `force` también reemplaza links ajenos
+/// y mueve archivos en conflicto a `.dotsync-bak`.
+pub fn fix(entries: &[Entry], force: bool) -> FixReport {
+    let mut r = FixReport::default();
+    for e in entries {
+        let allowed = match e.status {
+            Status::Linked => continue,
+            Status::Missing | Status::Broken => true,
+            Status::WrongLink | Status::Conflict => force,
+        };
+        if !allowed {
+            r.skipped.push(e.rel.clone());
+            continue;
+        }
+        match link(e) {
+            Ok(()) => r.linked.push(e.rel.clone()),
+            Err(x) => r.errors.push((e.rel.clone(), x.to_string())),
+        }
+    }
+    r
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
@@ -261,5 +330,27 @@ mod tests {
         let e = v.iter().find(|e| e.rel == Path::new(".bashrc")).unwrap();
         assert!(unlink(e).is_err());
         assert!(home.join(".bashrc").exists());
+    }
+
+    #[test]
+    fn fix_respects_force_and_summary_counts() {
+        let (_d, repo, home) = setup();
+        fs::write(home.join(".bashrc"), "viejo").unwrap();
+        let v = scan(&repo, &home).unwrap();
+        let sum = summarize(&v);
+        assert_eq!(
+            (sum.total, sum.missing, sum.conflict, sum.linked),
+            (2, 1, 1, 0)
+        );
+        let r = fix(&v, false);
+        assert_eq!(r.linked.len(), 1);
+        assert_eq!(r.skipped, vec![PathBuf::from(".bashrc")]);
+        assert_eq!(fs::read_to_string(home.join(".bashrc")).unwrap(), "viejo");
+        let v = scan(&repo, &home).unwrap();
+        let r = fix(&v, true);
+        assert_eq!(r.linked.len(), 1);
+        let sum = summarize(&scan(&repo, &home).unwrap());
+        assert_eq!((sum.linked, sum.conflict), (2, 0));
+        assert_eq!(sum.backups.len(), 1);
     }
 }
