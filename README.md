@@ -15,8 +15,9 @@ cambios sin commitear.
 ## Instalación
 
 ```sh
-cargo install dotsync-tui     # instala `dotsync` (y el alias `dotsync-tui`)
+cargo install dotsync-tui     # instala `dotsync-tui` (y el alias corto `dotsync`)
 # asegurate de tener ~/.cargo/bin en tu PATH
+# si ya tenés un alias o función llamada `dotsync`, usá siempre `dotsync-tui`
 ```
 
 Linux, macOS y Windows (en Windows crear symlinks requiere modo desarrollador
@@ -25,12 +26,12 @@ o permisos de administrador).
 ## Uso
 
 ```sh
-dotsync                              # TUI; detecta ~/dotfiles, ~/.dotfiles o ~/.config/dotstate/storage
-dotsync --repo ~/dotfiles            # TUI con un repo explícito
-dotsync --repo ~/dotfiles --check    # sin TUI; sale con 1 si hay algo sin enlazar
-dotsync --repo ~/dotfiles --summary  # conteos por estado, problemas, sin commitear y backups
-dotsync --repo ~/dotfiles --fix      # enlaza lo que falta o está roto; omite conflictos
-dotsync --repo ~/dotfiles --fix --force  # también reemplaza links ajenos y respalda conflictos
+dotsync-tui                          # TUI; detecta ~/dotfiles, ~/.dotfiles o ~/.config/dotstate/storage
+dotsync-tui --repo ~/dotfiles            # TUI con un repo explícito
+dotsync-tui --repo ~/dotfiles --check    # sin TUI; sale con 1 si hay algo sin enlazar
+dotsync-tui --repo ~/dotfiles --summary  # conteos por estado, problemas, sin commitear y backups
+dotsync-tui --repo ~/dotfiles --fix      # enlaza lo que falta o está roto; omite conflictos
+dotsync-tui --repo ~/dotfiles --fix --force  # también reemplaza links ajenos y respalda conflictos
 export DOTSYNC_REPO=~/dotfiles       # para no repetir --repo
 ```
 
