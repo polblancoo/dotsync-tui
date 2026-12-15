@@ -1,0 +1,27 @@
+[package]
+name = "dotsync-tui"
+version = "0.1.0"
+edition = "2024"
+description = "TUI para ver y reparar los symlinks de tus dotfiles: enlazados, faltantes, rotos, en conflicto y con cambios sin commitear"
+license = "MIT"
+repository = "https://github.com/polblancoo/dotsync-tui"
+readme = "README.md"
+keywords = ["dotfiles", "symlink", "tui", "ratatui", "cli"]
+categories = ["command-line-utilities", "filesystem"]
+
+[lib]
+name = "dotsync"
+path = "src/lib.rs"
+
+[[bin]]
+name = "dotsync"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+crossterm = "0.29"
+ratatui = "0.30"
+
+[dev-dependencies]
+tempfile = "3"
