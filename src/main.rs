@@ -1,3 +1,11 @@
+/// Como `println!` pero sin entrar en pánico si cortan el pipe (`| head`).
+macro_rules! outln {
+    ($($arg:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout(), $($arg)*);
+    }};
+}
+
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use crossterm::event::{self, Event, KeyCode, KeyEventKind};
@@ -235,15 +243,15 @@ fn main() -> Result<()> {
         }
         let r = fix(&entries, args.force);
         for p in &r.linked {
-            println!("enlazado   {}", p.display());
+            outln!("enlazado   {}", p.display());
         }
         for p in &r.skipped {
-            println!("omitido    {}  (usá --force)", p.display());
+            outln!("omitido    {}  (usá --force)", p.display());
         }
         for (p, e) in &r.errors {
-            println!("error      {}: {e}", p.display());
+            outln!("error      {}: {e}", p.display());
         }
-        println!(
+        outln!(
             "{} enlazados, {} omitidos, {} errores",
             r.linked.len(),
             r.skipped.len(),
@@ -256,26 +264,31 @@ fn main() -> Result<()> {
     }
     if args.summary {
         let s = summarize(&entries);
-        println!("RESUMEN  {}", repo.display());
-        println!(
+        outln!("RESUMEN  {}", repo.display());
+        outln!(
             "{} archivos · {} enlazados · {} sin commitear",
-            s.total, s.linked, s.dirty
+            s.total,
+            s.linked,
+            s.dirty
         );
-        println!(
+        outln!(
             "faltan {} · rotos {} · otro-link {} · conflictos {}",
-            s.missing, s.broken, s.wrong_link, s.conflict
+            s.missing,
+            s.broken,
+            s.wrong_link,
+            s.conflict
         );
         let bad: Vec<_> = entries.iter().filter(|e| !e.status.is_ok()).collect();
         if !bad.is_empty() {
-            println!("\nPROBLEMAS");
+            outln!("\nPROBLEMAS");
             for e in bad {
-                println!("  {:<10}{}", e.status.label(), e.rel.display());
+                outln!("  {:<10}{}", e.status.label(), e.rel.display());
             }
         }
         if !s.backups.is_empty() {
-            println!("\nBACKUPS .dotsync-bak");
+            outln!("\nBACKUPS .dotsync-bak");
             for b in &s.backups {
-                println!("  {}", b.display());
+                outln!("  {}", b.display());
             }
         }
         return Ok(());
@@ -284,7 +297,7 @@ fn main() -> Result<()> {
         let mut bad = 0;
         for e in &entries {
             if !e.status.is_ok() || e.dirty {
-                println!(
+                outln!(
                     "{:<10}{}{}",
                     e.status.label(),
                     e.rel.display(),
@@ -295,7 +308,7 @@ fn main() -> Result<()> {
                 bad += 1;
             }
         }
-        println!("{} archivos, {} sin enlazar", entries.len(), bad);
+        outln!("{} archivos, {} sin enlazar", entries.len(), bad);
         if bad > 0 {
             std::process::exit(1);
         }

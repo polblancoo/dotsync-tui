@@ -1,6 +1,6 @@
 [package]
 name = "dotsync-tui"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 description = "TUI para ver y reparar los symlinks de tus dotfiles: enlazados, faltantes, rotos, en conflicto y con cambios sin commitear"
 license = "MIT"
