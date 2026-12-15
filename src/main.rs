@@ -15,9 +15,10 @@ use std::path::PathBuf;
 #[derive(Parser)]
 #[command(version, about)]
 struct Args {
-    /// Repo de dotfiles (o variable DOTSYNC_REPO)
+    /// Repo de dotfiles (o variable DOTSYNC_REPO). Si no lo das, busca ~/dotfiles,
+    /// ~/.dotfiles y ~/.config/dotstate/storage
     #[arg(long, env = "DOTSYNC_REPO")]
-    repo: PathBuf,
+    repo: Option<PathBuf>,
     /// Subcarpeta del repo que refleja tu HOME (si el repo guarda todo bajo un prefijo)
     #[arg(long)]
     subdir: Option<PathBuf>,
@@ -110,7 +111,8 @@ fn draw(f: &mut Frame, app: &mut App) {
         .collect();
     let list = List::new(items)
         .block(Block::new().borders(Borders::ALL).title(format!(
-            " dotsync · {} archivos · {} sin enlazar ",
+            " dotsync · {} · {} archivos · {} sin enlazar ",
+            app.repo.display(),
             app.entries.len(),
             bad
         )))
@@ -192,6 +194,14 @@ fn run(term: &mut DefaultTerminal, mut app: App) -> Result<()> {
     Ok(())
 }
 
+/// Primer repo git que exista entre los lugares habituales.
+fn detect_repo(home: &std::path::Path) -> Option<PathBuf> {
+    [".dotfiles", "dotfiles", ".config/dotstate/storage"]
+        .iter()
+        .map(|d| home.join(d))
+        .find(|p| p.join(".git").exists())
+}
+
 fn main() -> Result<()> {
     let args = Args::parse();
     let home = args
@@ -202,13 +212,27 @@ fn main() -> Result<()> {
                 .map(PathBuf::from)
         })
         .context("no pude determinar HOME, usá --home")?;
+    let autodetected = args.repo.is_none();
+    let root = match args.repo {
+        Some(r) => r,
+        None => detect_repo(&home).context(
+            "no encontré tu repo de dotfiles. Pasalo con --repo RUTA (o exportá DOTSYNC_REPO). \
+             Busqué ~/dotfiles, ~/.dotfiles y ~/.config/dotstate/storage",
+        )?,
+    };
     let repo = match &args.subdir {
-        Some(s) => args.repo.join(s),
-        None => args.repo.clone(),
+        Some(s) => root.join(s),
+        None => root,
     };
     let entries = scan(&repo, &home).with_context(|| format!("leyendo {}", repo.display()))?;
 
     if args.fix {
+        if autodetected {
+            bail!(
+                "--fix modifica tu HOME: indicá el repo a propósito con --repo (autodetecté {})",
+                repo.display()
+            );
+        }
         let r = fix(&entries, args.force);
         for p in &r.linked {
             println!("enlazado   {}", p.display());
@@ -283,7 +307,7 @@ fn main() -> Result<()> {
     let mut state = ListState::default();
     state.select(Some(0));
     let app = App {
-        repo: args.repo,
+        repo,
         home,
         entries,
         state,

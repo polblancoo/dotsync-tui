@@ -15,7 +15,8 @@ cambios sin commitear.
 ## Instalación
 
 ```sh
-cargo install dotsync-tui     # instala el binario `dotsync`
+cargo install dotsync-tui     # instala `dotsync` (y el alias `dotsync-tui`)
+# asegurate de tener ~/.cargo/bin en tu PATH
 ```
 
 Linux, macOS y Windows (en Windows crear symlinks requiere modo desarrollador
@@ -24,7 +25,8 @@ o permisos de administrador).
 ## Uso
 
 ```sh
-dotsync --repo ~/dotfiles            # TUI
+dotsync                              # TUI; detecta ~/dotfiles, ~/.dotfiles o ~/.config/dotstate/storage
+dotsync --repo ~/dotfiles            # TUI con un repo explícito
 dotsync --repo ~/dotfiles --check    # sin TUI; sale con 1 si hay algo sin enlazar
 dotsync --repo ~/dotfiles --summary  # conteos por estado, problemas, sin commitear y backups
 dotsync --repo ~/dotfiles --fix      # enlaza lo que falta o está roto; omite conflictos
